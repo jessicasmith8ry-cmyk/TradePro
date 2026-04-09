@@ -1,2 +1,0 @@
-# TradePro
-Trade with confidence 

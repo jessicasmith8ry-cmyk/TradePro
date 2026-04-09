@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TradePro</title>
+<style>
+body { margin:0; font-family:Arial,sans-serif; background:#0b0f2a; color:white; }
+.sidebar { width:250px; background:#11153a; position:fixed; height:100%; padding:20px; display:none; }
+.sidebar .user-info { margin-bottom:20px; }
+.sidebar .menu { list-style:none; padding:0; }
+.sidebar .menu li { padding:12px; cursor:pointer; border-radius:5px; margin-bottom:5px; }
+.sidebar .menu li:hover { background:#2a2f6a; }
+.main-content { margin-left:0; padding:20px; }
+#tradePanel button { margin-right:10px; padding:10px 15px; border:none; border-radius:5px; cursor:pointer; }
+#tradePanel button:nth-child(3) { background:#2ecc71; }
+#tradePanel button:nth-child(4) { background:#e74c3c; }
+.dark-theme { background:#0a0c21; color:#fff; }
+.auth-container { width:300px; margin:50px auto; padding:20px; background:#11153a; border-radius:10px; }
+.auth-container input, select { width:100%; padding:10px; margin:5px 0; border-radius:5px; border:none; }
+.auth-container button { width:100%; padding:10px; margin:10px 0; border:none; border-radius:5px; cursor:pointer; background:#2ecc71; }
+table { width:100%; border-collapse: collapse; margin-top:10px; }
+th, td { border:1px solid #444; padding:8px; text-align:center; }
+</style>
+</head>
+<body>
+
+<!-- Authentication -->
+<div class="auth-container" id="authContainer">
+  <h1>TradePro</h1>
+  <div id="registerForm">
+    <h2>Create Account</h2>
+    <input type="text" id="regName" placeholder="Full Name">
+    <input type="email" id="regEmail" placeholder="Email">
+    <input type="password" id="regPass" placeholder="Password">
+    <input type="password" id="regConfirm" placeholder="Confirm Password">
+    <label><input type="checkbox" id="agreeTerms"> Agree to terms</label>
+    <button onclick="register()">Create Account</button>
+    <p>Already have an account? <a href="#" onclick="toggleForms()">Login</a></p>
+  </div>
+  <div id="loginForm" style="display:none;">
+    <h2>Login</h2>
+    <input type="text" id="loginName" placeholder="Username">
+    <input type="password" id="loginPass" placeholder="Password">
+    <button onclick="login()">Login</button>
+    <p>Don't have an account? <a href="#" onclick="toggleForms()">Register</a></p>
+  </div>
+</div>
+
+<!-- Dashboard -->
+<div class="sidebar" id="sidebar">
+  <div class="user-info">
+    <h3 id="userName">User</h3>
+    <p id="userEmail">email@example.com</p>
+    <p>Balance: $<span id="userBalance">0</span></p>
+  </div>
+  <ul class="menu">
+    <li onclick="showSection('account')">Account Settings</li>
+    <li onclick="showSection('deposit')">Deposit</li>
+    <li onclick="showSection('history')">History</li>
+    <li onclick="showSection('refer')">Refer & Earn</li>
+    <li onclick="toggleDarkTheme()">Dark Theme</li>
+    <li onclick="showSection('help')">Help Center</li>
+    <li onclick="showSection('chat')">Live Chat</li>
+    <li onclick="showSection('admin')">Admin Panel</li>
+    <li onclick="logout()">Log Out</li>
+  </ul>
+</div>
+
+<div class="main-content" id="mainContent">
+  <div id="tradePanel" style="display:none;">
+    <h2>Trade Panel</h2>
+    <label>Amount:</label>
+    <input type="number" id="tradeAmount" placeholder="$10">
+    <label>Asset:</label>
+    <select id="tradeAsset">
+      <option>BTCUSDT</option>
+      <option>ETHUSDT</option>
+      <option>EURUSD</option>
+    </select>
+    <label>Trade Type:</label>
+    <button onclick="tradeEvenOdd('Even')">Even</button>
+    <button onclick="tradeEvenOdd('Odd')">Odd</button>
+    <label>Duration:</label>
+    <select id="tradeDuration">
+      <option value="10">10 sec</option>
+      <option value="30">30 sec</option>
+      <option value="60">60 sec</option>
+    </select>
+  </div>
+
+  <div id="activeTradesSection" style="display:none;">
+    <h2>Active Trades</h2>
+    <table id="activeTrades">
+      <thead>
+        <tr><th>Asset</th><th>Amount</th><th>Choice</th><th>Status</th></tr>
+      </thead>
+      <tbody></tbody>
+    </table>
+  </div>
+
+  <div id="sectionContent" style="display:none;">
+    <h2>Welcome to TradePro</h2>
+    <p>Select an option from the sidebar to get started.</p>
+  </div>
+
+  <!-- Deposit Section -->
+  <div id="deposit" style="display:none;">
+    <h2>Deposit Funds</h2>
+    <select id="depositMethod">
+      <option value="mpesa">Mpesa</option>
+      <option value="card">Credit/Debit Card</option>
+      <option value="trc20">USDT TRC20</option>
+    </select>
+    <input type="number" id="depositAmount" placeholder="Amount">
+    <button onclick="submitDeposit()">Submit Deposit</button>
+    <div id="depositStatus"></div>
+  </div>
+
+  <!-- Admin Panel -->
+  <div id="admin" style="display:none;">
+    <h2>Admin Panel (username: admin)</h2>
+    <h3>Pending Deposits</h3>
+    <div id="pendingDeposits"></div>
+    <h3>User Balances</h3>
+    <div id="userBalances"></div>
+  </div>
+</div>
+
+<script>
+// ----------------- LocalStorage Users -----------------
+function toggleForms(){
+  document.getElementById("registerForm").style.display = document.getElementById("registerForm").style.display==="none"?"block":"none";
+  document.getElementById("loginForm").style.display = document.getElementById("loginForm").style.display==="none"?"block":"none";
+}
+
+function getUsers(){ return JSON.parse(localStorage.getItem("tradeUsers")||"{}"); }
+function saveUsers(users){ localStorage.setItem("tradeUsers", JSON.stringify(users)); }
+
+// Register
+function register(){
+  const name=document.getElementById("regName").value;
+  const email=document.getElementById("regEmail").value;
+  const pass=document.getElementById("regPass").value;
+  const confirm=document.getElementById("regConfirm").value;
+  if(!name||!email||!pass||pass!==confirm) return alert("Check inputs");
+  let users=getUsers();
+  if(users[email]) return alert("Email exists");
+  users[email]={name,email,password:pass,balance:0,deposits:[],trades:[]};
+  saveUsers(users);
+  loginStatic(email,pass);
+}
+
+// Login
+function login(){ 
+  const name=document.getElementById("loginName").value;
+  const pass=document.getElementById("loginPass").value;
+  loginStatic(name,pass);
+}
+
+function loginStatic(username,pass){
+  let users=getUsers();
+  if(username==="admin" && pass==="admin"){ loadDashboard(username); return; }
+  let user = Object.values(users).find(u=>u.email===username && u.password===pass);
+  if(!user) return alert("Invalid login");
+  localStorage.setItem("currentUser", user.email);
+  loadDashboard(user.email);
+}
+
+// Logout
+function logout(){ localStorage.removeItem("currentUser"); location.reload(); }
+
+// Load Dashboard
+function loadDashboard(email){
+  document.getElementById("authContainer").style.display="none";
+  document.getElementById("sidebar").style.display="block";
+  document.getElementById("mainContent").style.marginLeft="270px";
+
+  if(email==="admin"){
+    document.getElementById("userName").innerText="Admin";
+    document.getElementById("userEmail").innerText="admin@tradepro.com";
+    loadAdmin();
+  } else {
+    let users=getUsers(); let user=users[email];
+    document.getElementById("userName").innerText=user.name;
+    document.getElementById("userEmail").innerText=user.email;
+    document.getElementById("userBalance").innerText=user.balance.toFixed(2);
+    document.getElementById("tradePanel").style.display="block";
+    document.getElementById("activeTradesSection").style.display="block";
+  }
+}
+
+// ----------------- Trades -----------------
+function tradeEvenOdd(choice){
+  let email=localStorage.getItem("currentUser");
+  let users=getUsers();
+  let user=users[email];
+  const amount=parseFloat(document.getElementById("tradeAmount").value);
+  if(amount<=0||user.balance<amount) return alert("Invalid amount or insufficient balance");
+  const asset=document.getElementById("tradeAsset").value;
+  const duration=parseInt(document.getElementById("tradeDuration").value);
+  user.balance-=amount;
+  let trade={asset,amount,choice,status:"active"};
+  user.trades.push(trade);
+  saveUsers(users);
+  updateTrades();
+  setTimeout(()=>{
+    let win=Math.random()>0.5;
+    trade.status=win?"won":"lost";
+    if(win) user.balance+=amount*1.9;
+    saveUsers(users);
+    updateTrades();
+    document.getElementById("userBalance").innerText=user.balance.toFixed(2);
+  },duration*1000);
+}
+
+function updateTrades(){
+  let email=localStorage.getItem("currentUser");
+  let users=getUsers();
+  let user=users[email];
+  const tbody=document.querySelector("#activeTrades tbody");
+  tbody.innerHTML="";
+  if(!user||!user.trades) return;
+  user.trades.forEach(t=>{
+    let row=document.createElement("tr");
+    row.innerHTML=`<td>${t.asset}</td><td>${t.amount}</td><td>${t.choice}</td><td>${t.status}</td>`;
+    tbody.appendChild(row);
+  });
+}
+
+// ----------------- Deposit -----------------
+function submitDeposit(){
+  let email=localStorage.getItem("currentUser");
+  let users=getUsers();
+  let user=users[email];
+  const method=document.getElementById("depositMethod").value;
+  const amount=parseFloat(document.getElementById("depositAmount").value);
+  if(amount<=0) return alert("Enter valid amount");
+  let deposit={method,amount,status:"pending"};
+  user.deposits.push(deposit);
+  saveUsers(users);
+  document.getElementById("depositStatus").innerText="Deposit submitted";
+  updateBalance();
+}
+
+function updateBalance(){
+  let email=localStorage.getItem("currentUser");
+  let users=getUsers();
+  let user=users[email];
+  document.getElementById("userBalance").innerText=user.balance.toFixed(2);
+}
+
+// ----------------- Admin -----------------
+function loadAdmin(){
+  let users=getUsers();
+  const pendingDiv=document.getElementById("pendingDeposits");
+  const balancesDiv=document.getElementById("userBalances");
+  pendingDiv.innerHTML="";
+  balancesDiv.innerHTML="";
+  for(let u in users){
+    let user=users[u];
+    user.deposits.forEach((d,i)=>{
+      if(d.status==="pending"){
+        let div=document.createElement("div");
+        div.innerHTML=`${user.name}: $${d.amount} (${d.method}) <button onclick="approveDeposit('${u}',${i})">Approve</button>`;
+        pendingDiv.appendChild(div);
+      }
+    });
+    let bdiv=document.createElement("div");
+    bdiv.innerText=`${user.name}: $${user.balance.toFixed(2)}`;
+    balancesDiv.appendChild(bdiv);
+  }
+}
+
+function approveDeposit(email,index){
+  let users=getUsers();
+  users[email].balance+=users[email].deposits[index].amount;
+  users[email].deposits[index].status="approved";
+  saveUsers(users);
+  loadAdmin();
+  if(localStorage.getItem("currentUser")===email) updateBalance();
+}
+
+// ----------------- Dark Theme -----------------
+function toggleDarkTheme(){ document.body.classList.toggle("dark-theme"); }
+</script>
+</body>
+</html>
